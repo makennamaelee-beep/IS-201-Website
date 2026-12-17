@@ -1,0 +1,369 @@
+ 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pace Planner</title>
+
+    <style>
+        body {
+            background-color: rgb(201, 228, 251);
+            color: rgb(1, 8, 58);
+            font-family: Georgia, serif;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .container {
+            max-width: 550px;
+            margin: 30px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px #00000020;
+        }
+
+        h1, h2, p {
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 38px;
+            margin-bottom: 5px;
+        }
+
+        label {
+            display: block;
+            margin-top: 18px;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #9aafbf;
+            border-radius: 6px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            background-color: rgb(1, 8, 58);
+            color: white;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        button:hover {
+            background-color: #284b78;
+        }
+
+        .result {
+            background-color: rgb(188, 247, 228);
+            padding: 20px;
+            margin-top: 25px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        #answer {
+            font-size: 36px;
+            font-weight: bold;
+        }
+
+        .time-inputs {
+            display: flex;
+            gap: 10px;
+        }
+
+        .time-inputs > div {
+            flex: 1;
+            min-width: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        td, th {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            text-align: center;
+        }
+
+        th {
+            background-color: rgb(142, 192, 236);
+        }
+
+        a {
+            color: rgb(1, 8, 58);
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 25px;
+        }
+
+        #error {
+            color: darkred;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Pace Planner</h1>
+    <p>Every mile starts with a goal.</p>
+
+    <label for="distance">Choose your race</label>
+
+    <select id="distance" onchange="changeDistance()">
+        <option value="3.10686">5K</option>
+        <option value="6.21371">10K</option>
+        <option value="13.1094" selected>Half Marathon</option>
+        <option value="26.2188">Marathon</option>
+        <option value="custom">Custom Distance</option>
+    </select>
+
+    <div id="customBox" hidden>
+        <label for="customDistance">Distance in miles</label>
+        <input type="number" id="customDistance"
+               min="0.1" max="100" step="0.1" value="5">
+    </div>
+
+    <label for="mode">What do you want to calculate?</label>
+
+    <select id="mode" onchange="changeMode()">
+        <option value="pace">My estimated finish time</option>
+        <option value="goal">My required pace</option>
+    </select>
+
+    <div id="paceBox">
+        <label>Running pace per mile</label>
+
+        <div class="time-inputs">
+            <div>
+                <label for="paceMin">Minutes</label>
+                <input type="number" id="paceMin"
+                       value="10" min="0">
+            </div>
+            <div>
+                <label for="paceSec">Seconds</label>
+                <input type="number" id="paceSec"
+                       value="0" min="0" max="59">
+            </div>
+        </div>
+    </div>
+
+    <div id="goalBox" hidden>
+        <label>Goal finish time</label>
+
+        <div class="time-inputs">
+            <div>
+                <label for="goalHours">Hours</label>
+                <input type="number" id="goalHours"
+                       value="2" min="0">
+            </div>
+            <div>
+                <label for="goalMin">Minutes</label>
+                <input type="number" id="goalMin"
+                       value="11" min="0" max="59">
+            </div>
+            <div>
+                <label for="goalSec">Seconds</label>
+                <input type="number" id="goalSec"
+                       value="0" min="0" max="59">
+            </div>
+        </div>
+    </div>
+
+    <button onclick="calculate()">Calculate My Race</button>
+
+    <p id="error" role="alert"></p>
+
+    <div class="result" id="result" hidden>
+        <h2 id="resultTitle"></h2>
+        <div id="answer"></div>
+        <p id="details"></p>
+    </div>
+
+    <div id="splitSection" hidden>
+        <h2>Your Mile-by-Mile Splits</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Distance</th>
+                    <th>Elapsed Time</th>
+                </tr>
+            </thead>
+            <tbody id="splits"></tbody>
+        </table>
+    </div>
+
+    <div class="footer">
+        <a href="fromscratch.html">Back to Running Page</a>
+    </div>
+
+</div>
+
+<script>
+
+    function changeDistance() {
+        document.getElementById("customBox").hidden =
+            document.getElementById("distance").value !== "custom";
+    }
+
+    function changeMode() {
+        let mode = document.getElementById("mode").value;
+
+        document.getElementById("paceBox").hidden =
+            mode !== "pace";
+
+        document.getElementById("goalBox").hidden =
+            mode !== "goal";
+    }
+
+    function formatTime(seconds) {
+        seconds = Math.round(seconds);
+
+        let hours = Math.floor(seconds / 3600);
+        let minutes = Math.floor((seconds % 3600) / 60);
+        let secs = seconds % 60;
+
+        return hours + ":" +
+            String(minutes).padStart(2, "0") + ":" +
+            String(secs).padStart(2, "0");
+    }
+
+    function formatPace(seconds) {
+        seconds = Math.round(seconds);
+
+        let minutes = Math.floor(seconds / 60);
+        let secs = seconds % 60;
+
+        return minutes + ":" +
+            String(secs).padStart(2, "0");
+    }
+
+    function getNumber(id) {
+        return document.getElementById(id).valueAsNumber;
+    }
+
+    function showError(message) {
+        document.getElementById("error").textContent = message;
+        document.getElementById("result").hidden = true;
+        document.getElementById("splitSection").hidden = true;
+    }
+
+    function calculate() {
+
+        let choice = document.getElementById("distance").value;
+
+        let distance = choice === "custom"
+            ? getNumber("customDistance")
+            : Number(choice);
+
+        let mode = document.getElementById("mode").value;
+
+        let pace;
+        let totalTime;
+
+        if (!Number.isFinite(distance) ||
+            distance <= 0 || distance > 100) {
+            showError("Please enter a distance between 0 and 100 miles.");
+            return;
+        }
+
+        if (mode === "pace") {
+
+            let minutes = getNumber("paceMin");
+            let seconds = getNumber("paceSec");
+
+            if (!Number.isInteger(minutes) ||
+                !Number.isInteger(seconds) ||
+                minutes < 0 || seconds < 0 || seconds > 59) {
+                showError("Please enter a valid running pace.");
+                return;
+            }
+
+            pace = minutes * 60 + seconds;
+            totalTime = pace * distance;
+
+        } else {
+
+            let hours = getNumber("goalHours");
+            let minutes = getNumber("goalMin");
+            let seconds = getNumber("goalSec");
+
+            if (!Number.isInteger(hours) ||
+                !Number.isInteger(minutes) ||
+                !Number.isInteger(seconds) ||
+                hours < 0 || minutes < 0 || minutes > 59 ||
+                seconds < 0 || seconds > 59) {
+                showError("Please enter a valid goal time.");
+                return;
+            }
+
+            totalTime = hours * 3600 + minutes * 60 + seconds;
+            pace = totalTime / distance;
+        }
+
+        if (!Number.isFinite(pace) || pace <= 0) {
+            showError("Your time must be greater than zero.");
+            return;
+        }
+
+        document.getElementById("error").textContent = "";
+
+        if (mode === "pace") {
+            document.getElementById("resultTitle").textContent =
+                "Estimated Finish Time";
+
+            document.getElementById("answer").textContent =
+                formatTime(totalTime);
+        } else {
+            document.getElementById("resultTitle").textContent =
+                "Required Pace";
+
+            document.getElementById("answer").textContent =
+                formatPace(pace) + " / mile";
+        }
+
+        document.getElementById("details").textContent =
+            distance.toFixed(2) + " miles at " +
+            formatPace(pace) + " per mile";
+
+        let rows = "";
+
+        for (let mile = 1; mile < distance; mile++) {
+            rows += "<tr><td>Mile " + mile +
+                "</td><td>" + formatTime(mile * pace) +
+                "</td></tr>";
+        }
+
+        rows += "<tr><td><strong>Finish (" +
+            distance.toFixed(2) + " mi)</strong></td><td><strong>" +
+            formatTime(totalTime) + "</strong></td></tr>";
+
+        document.getElementById("splits").innerHTML = rows;
+
+        document.getElementById("result").hidden = false;
+        document.getElementById("splitSection").hidden = false;
+    }
+
+</script>
+
+</body>
+</html>
